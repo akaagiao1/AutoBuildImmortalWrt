@@ -1,6 +1,15 @@
 # [新手指导](https://github.com/wukongdaily/AutoBuildImmortalWrt/wiki) 👈🏻
 # ImmortalWrt-ImageBuilder
 
+> **本 fork（akaagiao1）定制说明**：在上游基础上，`shell/custom-packages.sh` 末尾追加了 sing-box 嵌入脚本，构建出的固件（当前用于 HINLINK H28K）额外包含：
+>
+> - **sing-box 核心**：官方 `v1.15.0-beta.4` linux-arm64-musl 二进制，位于 `/usr/bin/sing-box`。ImmortalWrt 24.10 软件源只有 sing-box 1.12.x，与 [singbox-confgen](https://akaagiao1.github.io/singbox-confgen/) 生成的 1.14/1.15 配置不匹配，故直接嵌入官方 beta 核心；升级核心改脚本里的 `SINGBOX_VERSION` 后重新构建。
+> - **singbox-confgen 页面**：构建时取 gh-pages 产物嵌入固件，刷机后访问 `http://192.168.100.1/confgen/` 即可离线生成配置。
+> - **sing-box 服务**：procd 脚本 `/etc/init.d/sing-box`，配置放 `/etc/sing-box/config.json`。无配置时服务不自启；放好配置后执行 `/etc/init.d/sing-box enable && /etc/init.d/sing-box start`，启动前会自动 `sing-box check` 校验配置。日志：`logread | grep sing-box`。
+> - 另带 `kmod-tun`、`ca-bundle`。
+>
+> 注意：同步上游（Sync fork）会覆盖这段定制脚本，同步后需重新追加。confgen 生成的配置偏客户端口径，路由器作网关时 TUN 入站（自动路由、DNS 接管与 dnsmasq 的关系）需按实机微调。
+
 **⚠️ 重要声明**
 
 > **本项目为个人独立维护的第三方项目(脚本)，与 ImmortalWrt 官方没有关联。** <br>
