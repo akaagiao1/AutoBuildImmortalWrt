@@ -215,3 +215,95 @@
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-xinetd-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-xlnetacc-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-zerotier-zh-cn"
+
+# ============= H28K: sing-box beta core + singbox-confgen page (akaagiao1) =============
+# ImmortalWrt 24.10 feed only ships sing-box 1.12.x, while singbox-confgen
+# generates 1.14/1.15 configs, so embed the official beta binary directly.
+CUSTOM_PACKAGES="$CUSTOM_PACKAGES kmod-tun ca-bundle"
+
+SINGBOX_VERSION="1.15.0-beta.4"
+mkdir -p files/usr/bin files/etc/sing-box files/etc/init.d files/www/confgen
+
+echo "⬇️ Downloading sing-box $SINGBOX_VERSION (linux-arm64)..."
+SINGBOX_OK=""
+for SINGBOX_SUFFIX in linux-arm64-musl linux-arm64; do
+  SINGBOX_URL="https://github.com/SagerNet/sing-box/releases/download/v${SINGBOX_VERSION}/sing-box-${SINGBOX_VERSION}-${SINGBOX_SUFFIX}.tar.gz"
+  if wget -qO /tmp/sing-box.tar.gz "$SINGBOX_URL"; then
+    echo "✅ Downloaded $SINGBOX_URL"
+    SINGBOX_OK="yes"
+    break
+  fi
+  echo "⚠️ Failed: $SINGBOX_URL"
+done
+if [ -z "$SINGBOX_OK" ]; then
+  echo "❌ sing-box download failed for all variants"
+  exit 1
+fi
+rm -rf /tmp/sing-box-extract && mkdir -p /tmp/sing-box-extract
+tar -xzf /tmp/sing-box.tar.gz -C /tmp/sing-box-extract
+SINGBOX_BIN=$(find /tmp/sing-box-extract -type f -name sing-box | head -n1)
+if [ -z "$SINGBOX_BIN" ]; then
+  echo "❌ sing-box binary not found in tarball"
+  exit 1
+fi
+cp "$SINGBOX_BIN" files/usr/bin/sing-box
+chmod +x files/usr/bin/sing-box
+ls -lh files/usr/bin/sing-box
+
+echo "⬇️ Downloading singbox-confgen page (gh-pages)..."
+if ! wget -qO /tmp/confgen.tar.gz "https://github.com/akaagiao1/singbox-confgen/archive/refs/heads/gh-pages.tar.gz"; then
+  echo "❌ singbox-confgen download failed"
+  exit 1
+fi
+rm -rf /tmp/confgen-extract && mkdir -p /tmp/confgen-extract
+tar -xzf /tmp/confgen.tar.gz -C /tmp/confgen-extract --strip-components=1
+cp -r /tmp/confgen-extract/. files/www/confgen/
+if [ ! -f files/www/confgen/index.html ]; then
+  echo "❌ confgen index.html missing after extract"
+  exit 1
+fi
+echo "✅ confgen page embedded at /www/confgen/"
+du -sh files/www/confgen
+
+cat > files/etc/init.d/sing-box <<'SINGBOX_INIT_EOF'
+#!/bin/sh /etc/rc.common
+# sing-box service (embedded beta core, config from singbox-confgen)
+START=99
+USE_PROCD=1
+
+start_service() {
+	if [ ! -f /etc/sing-box/config.json ]; then
+		echo "sing-box: /etc/sing-box/config.json not found, not starting."
+		echo "Generate one at http://192.168.100.1/confgen/ and place it there."
+		return 1
+	fi
+	if ! /usr/bin/sing-box check -c /etc/sing-box/config.json; then
+		echo "sing-box: config check failed, not starting."
+		return 1
+	fi
+	procd_open_instance
+	procd_set_param command /usr/bin/sing-box run -c /etc/sing-box/config.json -D /etc/sing-box
+	procd_set_param respawn
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+service_triggers() {
+	procd_add_reload_trigger sing-box
+}
+SINGBOX_INIT_EOF
+chmod +x files/etc/init.d/sing-box
+
+cat > files/etc/sing-box/README.txt <<'SINGBOX_README_EOF'
+sing-box beta core is embedded at /usr/bin/sing-box.
+1. Open http://192.168.100.1/confgen/ and generate config.json.
+2. Upload it to /etc/sing-box/config.json on this router.
+3. Run: /etc/init.d/sing-box enable && /etc/init.d/sing-box start
+4. Check logs: logread | grep sing-box
+Note: for gateway use, the TUN inbound in the generated config may need
+adjustment (auto_route / DNS hijack vs dnsmasq). Test before relying on it.
+SINGBOX_README_EOF
+
+echo "✅ sing-box + confgen embedding done"
+# ============= end H28K sing-box + confgen =============
