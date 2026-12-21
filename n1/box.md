@@ -1,4 +1,7 @@
-#### luci版本 24.10.2 固件不是传统ext4和squashfs格式 而是btrfs格式 支持快照
+#### 本 fork 定制（H28K）：内置 sing-box v1.15.0-beta.4 核心（/usr/bin/sing-box）与 singbox-confgen 页面
+#### confgen 页面地址：http://192.168.100.1/confgen/ （离线可用，生成 config.json）
+#### sing-box 配置放 /etc/sing-box/config.json，无配置服务不自启；放好后执行 /etc/init.d/sing-box enable && /etc/init.d/sing-box start
+#### luci版本 构建时选择（本 fork H28K 构建为 24.10.6，带 Docker 与商店） 固件不是传统ext4和squashfs格式 而是btrfs格式 支持快照
 #### 单网口机型后台地址 `没有没有没有,需查询` 请在上级路由器的dhcp列表中查询具体的局域网ip
 #### 多网口机型后台地址：`192.168.100.1`
 #### 用户名 `root` 密码：password
